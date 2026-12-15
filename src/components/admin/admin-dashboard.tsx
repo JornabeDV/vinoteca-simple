@@ -204,7 +204,7 @@ export function AdminDashboard({ businesses }: AdminDashboardProps) {
         <Input
           placeholder="Buscar por nombre o código de invitación..."
           className="pl-9"
-          value={searchQuery}
+          defaultValue={searchQuery}
           onChange={(e) => handleSearch(e.target.value)}
         />
       </div>

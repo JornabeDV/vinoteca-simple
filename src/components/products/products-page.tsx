@@ -228,7 +228,7 @@ export function ProductsPage({ products, userRole }: { products: any[]; userRole
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Buscar productos..."
-              value={searchQuery}
+              defaultValue={searchQuery}
               onChange={(e) => handleSearch(e.target.value)}
               className="pl-9 h-10"
             />
