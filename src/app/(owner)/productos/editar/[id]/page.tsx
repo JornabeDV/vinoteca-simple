@@ -6,10 +6,17 @@ import { notFound } from "next/navigation";
 
 export default async function EditProduct({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { id } = await params;
+  const { categoria } = await searchParams;
+  const returnHref =
+    typeof categoria === "string"
+      ? `/productos?categoria=${encodeURIComponent(categoria)}`
+      : "/productos";
   const [product, categories] = await Promise.all([
     getProductById(id),
     getCategories(),
@@ -23,7 +30,7 @@ export default async function EditProduct({
     <AppShell>
       <div className="space-y-3 sm:space-y-6">
         <div className="flex flex-col gap-2">
-          <BackButton href="/productos" />
+          <BackButton href={returnHref} />
           <div>
             <h2 className="font-heading text-2xl font-bold tracking-tight">
               Editar Producto
@@ -33,7 +40,7 @@ export default async function EditProduct({
             </p>
           </div>
         </div>
-        <ProductForm product={product} categories={categories} />
+        <ProductForm product={product} categories={categories} returnHref={returnHref} />
       </div>
     </AppShell>
   );

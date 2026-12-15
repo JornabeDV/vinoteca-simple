@@ -31,6 +31,7 @@ import { ProductType } from "@prisma/client";
 interface ProductFormProps {
   product?: any;
   categories?: any[];
+  returnHref?: string;
 }
 
 const PRODUCT_TYPE_LABELS: Record<
@@ -54,7 +55,7 @@ const PRODUCT_TYPE_OPTIONS = [
   { value: ProductType.OTHER, label: "Otro" },
 ];
 
-export function ProductForm({ product, categories = [] }: ProductFormProps) {
+export function ProductForm({ product, categories = [], returnHref = "/productos" }: ProductFormProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [imagePreview, setImagePreview] = useState(product?.image || "");
@@ -119,7 +120,7 @@ export function ProductForm({ product, categories = [] }: ProductFormProps) {
         await createProduct(data);
         toast.success("Producto creado");
       }
-      router.push("/productos");
+      router.push(returnHref);
       router.refresh();
     } catch (error: any) {
       toast.error(error.message || "Error al guardar");
@@ -339,7 +340,7 @@ export function ProductForm({ product, categories = [] }: ProductFormProps) {
           variant="outline"
           size="xl"
           className="max-sm:w-full"
-          onClick={() => router.push("/productos")}
+          onClick={() => router.push(returnHref)}
         >
           Cancelar
         </Button>
