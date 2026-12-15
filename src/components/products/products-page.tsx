@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Wine,
   Plus,
@@ -52,8 +52,24 @@ import { toast } from "sonner";
 export function ProductsPage({ products, userRole }: { products: any[]; userRole?: string }) {
   const router = useRouter();
   const [loadingId, setLoadingId] = useState<string | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const searchParams = useSearchParams();
+  const selectedCategory = searchParams.get("categoria") || "all";
   const isOwner = userRole === "OWNER";
+  const showCategoryColumn = selectedCategory === "all";
+
+  // La categoría vive en la URL para conservarla al volver de editar un producto
+  const setSelectedCategory = (value: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value === "all") params.delete("categoria");
+    else params.set("categoria", value);
+    const query = params.toString();
+    window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
+  };
+
+  const editHref = (id: string) =>
+    selectedCategory === "all"
+      ? `/productos/editar/${id}`
+      : `/productos/editar/${id}?categoria=${encodeURIComponent(selectedCategory)}`;
 
   const categories = useMemo(() => {
     const map = new Map<string, string>();
@@ -296,14 +312,16 @@ export function ProductsPage({ products, userRole }: { products: any[]; userRole
                       onSort={handleSort}
                     />
                   </TableHead>
-                  <TableHead>
-                    <SortableHeader
-                      label="Categoría"
-                      sortKey="category"
-                      sort={sort}
-                      onSort={handleSort}
-                    />
-                  </TableHead>
+                  {showCategoryColumn && (
+                    <TableHead>
+                      <SortableHeader
+                        label="Categoría"
+                        sortKey="category"
+                        sort={sort}
+                        onSort={handleSort}
+                      />
+                    </TableHead>
+                  )}
                   <TableHead>
                     <SortableHeader
                       label="Precio"
@@ -334,7 +352,7 @@ export function ProductsPage({ products, userRole }: { products: any[]; userRole
               <TableBody>
                 {paginatedProducts.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={isOwner ? 7 : 6} className="h-32 text-center">
+                    <TableCell colSpan={(isOwner ? 7 : 6) - (showCategoryColumn ? 0 : 1)} className="h-32 text-center">
                       <div className="flex flex-col items-center gap-2">
                         <Wine className="h-8 w-8 text-muted-foreground/40" />
                         <p className="text-sm text-muted-foreground">
@@ -350,7 +368,7 @@ export function ProductsPage({ products, userRole }: { products: any[]; userRole
                       <TableRow
                         key={product.id}
                         className="cursor-pointer"
-                        onClick={() => router.push(`/productos/editar/${product.id}`)}
+                        onClick={() => router.push(editHref(product.id))}
                       >
                         <TableCell>
                           <div className="flex flex-col">
@@ -361,12 +379,14 @@ export function ProductsPage({ products, userRole }: { products: any[]; userRole
                             </span>
                           </div>
                         </TableCell>
-                        <TableCell className="text-sm">
+                        <TableCell className="text-sm max-w-40 truncate" title={product.brand}>
                           {product.brand}
                         </TableCell>
-                        <TableCell className="text-sm">
-                          {product.category?.name || "—"}
-                        </TableCell>
+                        {showCategoryColumn && (
+                          <TableCell className="text-sm">
+                            {product.category?.name || "—"}
+                          </TableCell>
+                        )}
                         <TableCell className="font-medium">
                           {formatPrice(Number(product.salePrice))}
                         </TableCell>
@@ -410,7 +430,7 @@ export function ProductsPage({ products, userRole }: { products: any[]; userRole
                                       variant="ghost"
                                       size="icon"
                                       className="text-muted-foreground hover:text-foreground cursor-pointer"
-                                      onClick={() => router.push(`/productos/editar/${product.id}`)}
+                                      onClick={() => router.push(editHref(product.id))}
                                     >
                                       <Pencil className="h-4 w-4" />
                                     </Button>

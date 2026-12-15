@@ -48,6 +48,18 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        // El service worker intercepta las imágenes externas (Cloudinary, URLs de
+        // productos) y las pide con fetch(), que se rige por connect-src. Con
+        // 'self' esas imágenes quedaban rotas en producción.
+        source: "/sw.js",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "default-src 'self'; connect-src 'self' https:;",
+          },
+        ],
+      },
     ];
   },
 };
