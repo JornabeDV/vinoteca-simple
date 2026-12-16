@@ -12,11 +12,12 @@ export default async function EditProduct({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { id } = await params;
-  const { categoria } = await searchParams;
-  const returnHref =
-    typeof categoria === "string"
-      ? `/productos?categoria=${encodeURIComponent(categoria)}`
-      : "/productos";
+  const { categoria, pagina } = await searchParams;
+  const returnParams = new URLSearchParams();
+  if (typeof categoria === "string") returnParams.set("categoria", categoria);
+  if (typeof pagina === "string") returnParams.set("pagina", pagina);
+  const returnQuery = returnParams.toString();
+  const returnHref = returnQuery ? `/productos?${returnQuery}` : "/productos";
   const [product, categories] = await Promise.all([
     getProductById(id),
     getCategories(),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -49,6 +49,15 @@ import { ProductImportButton } from "./product-import-button";
 import { formatPrice, getProductTypeLabel, escapeCsvField } from "@/lib/utils";
 import { toast } from "sonner";
 
+// Categoría y página viven en la URL para conservarlas al volver de editar un producto
+function setUrlParam(key: string, value: string | null) {
+  const params = new URLSearchParams(window.location.search);
+  if (value === null) params.delete(key);
+  else params.set(key, value);
+  const query = params.toString();
+  window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
+}
+
 export function ProductsPage({ products, userRole }: { products: any[]; userRole?: string }) {
   const router = useRouter();
   const [loadingId, setLoadingId] = useState<string | null>(null);
@@ -57,19 +66,15 @@ export function ProductsPage({ products, userRole }: { products: any[]; userRole
   const isOwner = userRole === "OWNER";
   const showCategoryColumn = selectedCategory === "all";
 
-  // La categoría vive en la URL para conservarla al volver de editar un producto
-  const setSelectedCategory = (value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value === "all") params.delete("categoria");
-    else params.set("categoria", value);
-    const query = params.toString();
-    window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
-  };
+  const initialPage = Math.max(1, Number(searchParams.get("pagina")) || 1);
 
-  const editHref = (id: string) =>
-    selectedCategory === "all"
-      ? `/productos/editar/${id}`
-      : `/productos/editar/${id}?categoria=${encodeURIComponent(selectedCategory)}`;
+  const setSelectedCategory = (value: string) =>
+    setUrlParam("categoria", value === "all" ? null : value);
+
+  const editHref = (id: string) => {
+    const query = searchParams.toString();
+    return `/productos/editar/${id}${query ? `?${query}` : ""}`;
+  };
 
   const categories = useMemo(() => {
     const map = new Map<string, string>();
@@ -141,6 +146,7 @@ export function ProductsPage({ products, userRole }: { products: any[]; userRole
   } = useDataTable({
     data: filteredByCategory,
     itemsPerPage: 10,
+    initialPage,
     searchFn: (product, query) => {
       const q = query.toLowerCase();
       return (
@@ -171,6 +177,10 @@ export function ProductsPage({ products, userRole }: { products: any[]; userRole
       }
     },
   });
+
+  useEffect(() => {
+    setUrlParam("pagina", currentPage > 1 ? String(currentPage) : null);
+  }, [currentPage]);
 
   const handleArchive = async (id: string) => {
     setLoadingId(id);
