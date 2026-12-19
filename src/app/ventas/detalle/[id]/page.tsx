@@ -7,6 +7,8 @@ import { ShoppingCart, User, Calendar, CreditCard, Pencil, Tag } from "lucide-re
 import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/ui/back-button";
 import { DeleteSaleButton } from "@/components/sales/delete-sale-button";
+import { ReceiptActions } from "@/components/sales/receipt-actions";
+import { getBusinessById } from "@/lib/auth-actions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +25,8 @@ export default async function SaleDetail({
   if (!sale) {
     notFound();
   }
+
+  const business = user?.businessId ? await getBusinessById(user.businessId) : null;
 
   const isOwner = user?.role === "OWNER";
 
@@ -81,6 +85,8 @@ export default async function SaleDetail({
             )}
           </div>
         </div>
+
+        {business && <ReceiptActions sale={sale} business={business} />}
 
         <Card className="border-border/50">
           <CardHeader>

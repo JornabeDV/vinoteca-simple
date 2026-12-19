@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useDataTable } from "@/hooks/use-data-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -33,7 +34,6 @@ import {
   Users,
   Wine,
   ShoppingCart,
-  Search,
   KeyRound,
   ChevronLeft,
   ChevronRight,
@@ -199,15 +199,11 @@ export function AdminDashboard({ businesses }: AdminDashboardProps) {
       </div>
 
       {/* Search */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="Buscar por nombre o código de invitación..."
-          className="pl-9"
-          defaultValue={searchQuery}
-          onChange={(e) => handleSearch(e.target.value)}
-        />
-      </div>
+      <SearchInput
+        placeholder="Buscar por nombre o código de invitación..."
+        value={searchQuery}
+        onValueChange={handleSearch}
+      />
 
       {/* Table */}
       <Card className="border-border/50 overflow-hidden">

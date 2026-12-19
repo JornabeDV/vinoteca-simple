@@ -63,6 +63,9 @@ model Business {
   id         String         @id @default(uuid())
   name       String
   logo       String?
+  address    String?
+  phone      String?
+  cuit       String?
   inviteCode String         @unique @map("invite_code")
   status     BusinessStatus @default(ACTIVE)
   createdAt  DateTime       @default(now()) @map("created_at")

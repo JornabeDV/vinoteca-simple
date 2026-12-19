@@ -355,6 +355,9 @@ export async function getBusinessById(id: string) {
       id: true,
       name: true,
       logo: true,
+      address: true,
+      phone: true,
+      cuit: true,
       inviteCode: user.role === "OWNER",
     },
   });
@@ -362,12 +365,31 @@ export async function getBusinessById(id: string) {
   return business;
 }
 
+// Campo de texto opcional: vacío se guarda como null
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Máximo ${max} caracteres`)
+    .optional()
+    .nullable()
+    .transform((value) => value || null);
+
 const updateBusinessSchema = z.object({
   name: z.string().min(1, "El nombre es obligatorio").max(100, "Máximo 100 caracteres"),
   logo: z.string().url("Debe ser una URL válida").optional().nullable(),
+  address: optionalText(200),
+  phone: optionalText(30),
+  cuit: optionalText(20),
 });
 
-export async function updateBusiness(data: { name: string; logo?: string | null }) {
+export async function updateBusiness(data: {
+  name: string;
+  logo?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  cuit?: string | null;
+}) {
   const owner = requireOwner(await getCurrentUser());
 
   const parsed = updateBusinessSchema.safeParse(data);
@@ -381,6 +403,9 @@ export async function updateBusiness(data: { name: string; logo?: string | null 
     data: {
       name: parsed.data.name,
       logo: parsed.data.logo ?? null,
+      address: parsed.data.address,
+      phone: parsed.data.phone,
+      cuit: parsed.data.cuit,
     },
   });
 

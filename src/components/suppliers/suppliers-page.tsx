@@ -5,7 +5,6 @@ import { useState } from "react";
 import {
   Truck,
   Plus,
-  Search,
   Pencil,
   Trash2,
   Eye,
@@ -13,7 +12,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -94,15 +93,13 @@ export function SuppliersPage({ suppliers }: { suppliers: SupplierWithBalance[] 
 
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative max-w-sm flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Buscar proveedores..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 h-10"
-          />
-        </div>
+        <SearchInput
+          placeholder="Buscar proveedores..."
+          value={search}
+          onValueChange={setSearch}
+          className="max-w-sm flex-1"
+          inputClassName="h-10"
+        />
         <Link href="/proveedores/nuevo">
           <Button size="lg" className="bg-[#7b1f3a] hover:bg-[#5a1530] text-white gap-2 w-full sm:w-auto">
             <Plus className="h-5 w-5" />

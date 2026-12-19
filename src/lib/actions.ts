@@ -976,15 +976,16 @@ export async function createSale(data: {
       })
     : [];
 
-  if (data.promotions && promotions.length !== data.promotions.length) {
+  // Una misma promo puede venir en varias líneas (p. ej. promo a elección con distintos vinos)
+  if (data.promotions && promotions.length !== new Set(data.promotions.map((p) => p.promotionId)).size) {
     throw new Error("Una o más promociones no fueron encontradas");
   }
 
   const promotionMap = new Map(promotions.map((p) => [p.id, p]));
 
-  // Validate dynamic promotions and resolve items
+  // Validate dynamic promotions and resolve items (por línea, no por promo)
   const promotionItemsBySale = new Map<
-    string,
+    NonNullable<typeof data.promotions>[number],
     { productId: string; quantity: number }[]
   >();
 
@@ -1020,10 +1021,10 @@ export async function createSale(data: {
           );
         }
       }
-      promotionItemsBySale.set(promo.promotionId, promo.items);
+      promotionItemsBySale.set(promo, promo.items);
     } else {
       promotionItemsBySale.set(
-        promo.promotionId,
+        promo,
         promotion.items.map((i) => ({ productId: i.productId, quantity: i.quantity }))
       );
     }
@@ -1035,7 +1036,7 @@ export async function createSale(data: {
     stockNeeded.set(item.productId, (stockNeeded.get(item.productId) || 0) + item.quantity);
   }
   for (const promo of data.promotions || []) {
-    const resolvedItems = promotionItemsBySale.get(promo.promotionId)!;
+    const resolvedItems = promotionItemsBySale.get(promo)!;
     for (const promoItem of resolvedItems) {
       stockNeeded.set(
         promoItem.productId,
@@ -1115,7 +1116,7 @@ export async function createSale(data: {
         },
       });
 
-      const resolvedItems = promotionItemsBySale.get(promo.promotionId)!;
+      const resolvedItems = promotionItemsBySale.get(promo)!;
       for (const promoItem of resolvedItems) {
         await tx.salePromotionItem.create({
           data: {
@@ -1240,15 +1241,16 @@ export async function updateSale(
       })
     : [];
 
-  if (data.promotions && promotions.length !== data.promotions.length) {
+  // Una misma promo puede venir en varias líneas (p. ej. promo a elección con distintos vinos)
+  if (data.promotions && promotions.length !== new Set(data.promotions.map((p) => p.promotionId)).size) {
     throw new Error("Una o más promociones no fueron encontradas");
   }
 
   const promotionMap = new Map(promotions.map((p) => [p.id, p]));
 
-  // Validate dynamic promotions and resolve items
+  // Validate dynamic promotions and resolve items (por línea, no por promo)
   const promotionItemsBySale = new Map<
-    string,
+    NonNullable<typeof data.promotions>[number],
     { productId: string; quantity: number }[]
   >();
 
@@ -1284,10 +1286,10 @@ export async function updateSale(
           );
         }
       }
-      promotionItemsBySale.set(promo.promotionId, promo.items);
+      promotionItemsBySale.set(promo, promo.items);
     } else {
       promotionItemsBySale.set(
-        promo.promotionId,
+        promo,
         promotion.items.map((i) => ({ productId: i.productId, quantity: i.quantity }))
       );
     }
@@ -1319,7 +1321,7 @@ export async function updateSale(
     );
   }
   for (const promo of data.promotions || []) {
-    const resolvedItems = promotionItemsBySale.get(promo.promotionId)!;
+    const resolvedItems = promotionItemsBySale.get(promo)!;
     for (const promoItem of resolvedItems) {
       newQtyByProduct.set(
         promoItem.productId,
@@ -1421,7 +1423,7 @@ export async function updateSale(
         },
       });
 
-      const resolvedItems = promotionItemsBySale.get(promo.promotionId)!;
+      const resolvedItems = promotionItemsBySale.get(promo)!;
       for (const promoItem of resolvedItems) {
         await tx.salePromotionItem.create({
           data: {
