@@ -130,9 +130,15 @@ export function EditSalePage({
 
     const promoItems: CartItem[] = (sale.salePromotions || []).map((sp: any) => {
       const promotion = promotions.find((p) => p.id === sp.promotionId);
-      const isDynamic = promotion?.type === "DYNAMIC";
 
-      const maxQty = sp.items.reduce((min: number, item: any) => {
+      // La venta guarda el total de unidades de cada producto (por combo × cantidad
+      // de la promo); el carrito y el servidor trabajan con unidades por combo
+      const perComboItems = sp.items.map((i: any) => ({
+        productId: i.productId,
+        quantity: Math.max(1, Math.round(i.quantity / sp.quantity)),
+      }));
+
+      const maxQty = perComboItems.reduce((min: number, item: any) => {
         const product = adjustedProducts.find((p) => p.id === item.productId);
         if (!product) return 0;
         return Math.min(min, Math.floor(product.adjustedStock / item.quantity));
@@ -149,10 +155,7 @@ export function EditSalePage({
         image: sp.items?.[0]?.product?.image,
         promotionType: promotion?.type,
         requiredItemCount: promotion?.requiredItemCount,
-        promotionItems: sp.items.map((i: any) => ({
-          productId: i.productId,
-          quantity: i.quantity,
-        })),
+        promotionItems: perComboItems,
       };
     });
 
