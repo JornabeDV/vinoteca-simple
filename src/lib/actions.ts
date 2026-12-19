@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { MovementType, ProductStatus, ProductType, PromotionType, PaymentMethod, Prisma, BusinessStatus } from "@prisma/client";
 import { serializeData } from "./serialization";
 import { getCurrentUser } from "./session";
+import { addDays, businessToday, calendarDate, startOfBusinessDay, type CalendarDay } from "./dates";
 
 function checkBusinessAccess(user: Awaited<ReturnType<typeof getCurrentUser>>) {
   if (!user) throw new Error("No autenticado");
@@ -1772,76 +1773,112 @@ export async function deleteExpense(id: string) {
 export async function getDashboardData(chartDays: number = 7) {
   const user = requireOwner(await getCurrentUser());
 
+  // Todos los cortes usan el día calendario de Argentina (el servidor corre en UTC)
   const now = new Date();
-  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const startOfWeek = new Date(startOfDay);
-  startOfWeek.setDate(startOfDay.getDate() - startOfDay.getDay());
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const today = businessToday(now);
+  const todayStart = startOfBusinessDay(today);
+  const yesterday = addDays(today, -1);
 
-  // Comparative periods
-  const startOfYesterday = new Date(startOfDay);
-  startOfYesterday.setDate(startOfYesterday.getDate() - 1);
-  const startOfLastWeek = new Date(startOfWeek);
-  startOfLastWeek.setDate(startOfLastWeek.getDate() - 7);
-  const startOfLastMonth = new Date(startOfMonth);
-  startOfLastMonth.setMonth(startOfLastMonth.getMonth() - 1);
+  // La semana arranca el lunes
+  const weekStartDay = addDays(today, -((today.weekday + 6) % 7));
+  const weekStart = startOfBusinessDay(weekStartDay);
+  const lastWeekStartDay = addDays(weekStartDay, -7);
 
-  const [
-    salesToday,
-    salesWeek,
-    salesMonth,
-    salesYesterday,
-    salesLastWeek,
-    salesLastMonth,
-    expensesToday,
-    expensesWeek,
-    expensesMonth,
-    expensesYesterday,
-    expensesLastWeek,
-    expensesLastMonth,
-    totalProducts,
-    lowStockProducts,
-    recentSales,
-    topProducts,
-    inventoryValue,
-  ] = await Promise.all([
+  const monthStartDay = { year: today.year, month: today.month, day: 1 };
+  const monthStart = startOfBusinessDay(monthStartDay);
+  const lastMonthStartDay = addDays(monthStartDay, -1);
+  lastMonthStartDay.day = 1;
+  const lastMonthStart = startOfBusinessDay(lastMonthStartDay);
+
+  // Cada período en curso se compara con el mismo tramo del período anterior:
+  // hoy hasta ahora vs. ayer hasta la misma hora, del 1 al 19 vs. del 1 al 19, etc.
+  type Range = { from: Date; to: Date; fromDay: CalendarDay; toDayExclusive: CalendarDay };
+  const tomorrow = addDays(today, 1);
+  const ranges: Record<"today" | "yesterday" | "week" | "lastWeek" | "month" | "lastMonth", Range> = {
+    today: { from: todayStart, to: now, fromDay: today, toDayExclusive: tomorrow },
+    yesterday: {
+      from: startOfBusinessDay(yesterday),
+      to: new Date(startOfBusinessDay(yesterday).getTime() + (now.getTime() - todayStart.getTime())),
+      fromDay: yesterday,
+      toDayExclusive: today,
+    },
+    week: { from: weekStart, to: now, fromDay: weekStartDay, toDayExclusive: tomorrow },
+    lastWeek: {
+      from: startOfBusinessDay(lastWeekStartDay),
+      to: new Date(startOfBusinessDay(lastWeekStartDay).getTime() + (now.getTime() - weekStart.getTime())),
+      fromDay: lastWeekStartDay,
+      toDayExclusive: addDays(tomorrow, -7),
+    },
+    month: { from: monthStart, to: now, fromDay: monthStartDay, toDayExclusive: tomorrow },
+    lastMonth: {
+      from: lastMonthStart,
+      // Si el mes anterior es más corto (p. ej. 31/3 vs. febrero), se corta a fin de ese mes
+      to: new Date(
+        Math.min(lastMonthStart.getTime() + (now.getTime() - monthStart.getTime()), monthStart.getTime())
+      ),
+      fromDay: lastMonthStartDay,
+      toDayExclusive:
+        today.day < daysInMonth(lastMonthStartDay)
+          ? { ...lastMonthStartDay, day: today.day + 1 }
+          : monthStartDay,
+    },
+  };
+
+  // Días (7/30) o meses (365) del gráfico
+  const chartBuckets: { label: string; from: Date; to: Date; fromDay: CalendarDay; toDayExclusive: CalendarDay }[] =
+    chartDays === 365
+      ? Array.from({ length: 12 }, (_, i) => {
+          const fromDay = { year: today.year, month: today.month - (11 - i), day: 1 };
+          const normalized = addDays(fromDay, 0);
+          const toDayExclusive = addDays({ ...normalized, month: normalized.month + 1 }, 0);
+          return {
+            label: calendarDate(normalized).toLocaleDateString("es-AR", {
+              month: "short",
+              year: "2-digit",
+              timeZone: "UTC",
+            }),
+            from: startOfBusinessDay(normalized),
+            to: startOfBusinessDay(toDayExclusive),
+            fromDay: normalized,
+            toDayExclusive,
+          };
+        })
+      : Array.from({ length: chartDays }, (_, i) => {
+          const fromDay = addDays(today, -(chartDays - 1 - i));
+          const toDayExclusive = addDays(fromDay, 1);
+          return {
+            label: calendarDate(fromDay).toLocaleDateString("es-AR", {
+              day: "numeric",
+              month: "short",
+              timeZone: "UTC",
+            }),
+            from: startOfBusinessDay(fromDay),
+            to: startOfBusinessDay(toDayExclusive),
+            fromDay,
+            toDayExclusive,
+          };
+        });
+
+  // Una sola consulta de ventas y gastos para todo el rango necesario
+  const rangeStartDay = [lastMonthStartDay, lastWeekStartDay, chartBuckets[0].fromDay].reduce((min, d) =>
+    calendarDate(d) < calendarDate(min) ? d : min
+  );
+
+  const costSelect = { quantity: true, productId: true, product: { select: { costPrice: true } } } as const;
+
+  const [sales, expenses, totalProducts, lowStockProducts, recentSales, inventoryValue] = await Promise.all([
     prisma.sale.findMany({
-      where: { businessId: user.businessId, createdAt: { gte: startOfDay } },
-      include: { items: { include: { product: true } } },
-    }),
-    prisma.sale.findMany({
-      where: { businessId: user.businessId, createdAt: { gte: startOfWeek } },
-    }),
-    prisma.sale.findMany({
-      where: { businessId: user.businessId, createdAt: { gte: startOfMonth } },
-      include: { items: { include: { product: true } } },
-    }),
-    prisma.sale.findMany({
-      where: { businessId: user.businessId, createdAt: { gte: startOfYesterday, lt: startOfDay } },
-    }),
-    prisma.sale.findMany({
-      where: { businessId: user.businessId, createdAt: { gte: startOfLastWeek, lt: startOfWeek } },
-    }),
-    prisma.sale.findMany({
-      where: { businessId: user.businessId, createdAt: { gte: startOfLastMonth, lt: startOfMonth } },
+      where: { businessId: user.businessId, createdAt: { gte: startOfBusinessDay(rangeStartDay) } },
+      select: {
+        createdAt: true,
+        totalAmount: true,
+        items: { select: costSelect },
+        salePromotions: { select: { items: { select: costSelect } } },
+      },
     }),
     prisma.expense.findMany({
-      where: { businessId: user.businessId, date: { gte: startOfDay } },
-    }),
-    prisma.expense.findMany({
-      where: { businessId: user.businessId, date: { gte: startOfWeek } },
-    }),
-    prisma.expense.findMany({
-      where: { businessId: user.businessId, date: { gte: startOfMonth } },
-    }),
-    prisma.expense.findMany({
-      where: { businessId: user.businessId, date: { gte: startOfYesterday, lt: startOfDay } },
-    }),
-    prisma.expense.findMany({
-      where: { businessId: user.businessId, date: { gte: startOfLastWeek, lt: startOfWeek } },
-    }),
-    prisma.expense.findMany({
-      where: { businessId: user.businessId, date: { gte: startOfLastMonth, lt: startOfMonth } },
+      where: { businessId: user.businessId, date: { gte: calendarDate(rangeStartDay) } },
+      select: { date: true, amount: true },
     }),
     prisma.product.count({
       where: { businessId: user.businessId, status: ProductStatus.ACTIVE },
@@ -1864,180 +1901,123 @@ export async function getDashboardData(chartDays: number = 7) {
         items: { include: { product: true } },
       },
     }),
-    prisma.saleItem.groupBy({
-      by: ["productId"],
-      where: { sale: { businessId: user.businessId } },
-      _sum: { quantity: true },
-      orderBy: { _sum: { quantity: "desc" } },
-      take: 5,
-    }),
     prisma.product.findMany({
       where: { businessId: user.businessId, status: ProductStatus.ACTIVE },
       select: { currentStock: true, costPrice: true },
     }),
   ]);
 
-  const topProductIds = topProducts.map((p) => p.productId);
+  // Unidades vendidas por producto, sueltas y dentro de promos (las de promo ya son totales)
+  const soldUnits = (sale: (typeof sales)[number]) => [
+    ...sale.items,
+    ...sale.salePromotions.flatMap((promo) => promo.items),
+  ];
+  // Costo de la mercadería vendida, con el precio de costo actual de cada producto
+  const saleCost = (sale: (typeof sales)[number]) =>
+    soldUnits(sale).reduce((sum, unit) => sum + unit.quantity * Number(unit.product.costPrice), 0);
+
+  const summarize = ({ from, to, fromDay, toDayExclusive }: Range) => {
+    const periodSales = sales.filter((s) => s.createdAt >= from && s.createdAt < to);
+    const expensesFrom = calendarDate(fromDay);
+    const expensesTo = calendarDate(toDayExclusive);
+    const revenue = periodSales.reduce((sum, s) => sum + Number(s.totalAmount), 0);
+    const cost = periodSales.reduce((sum, s) => sum + saleCost(s), 0);
+    const expensesTotal = expenses
+      .filter((e) => e.date >= expensesFrom && e.date < expensesTo)
+      .reduce((sum, e) => sum + Number(e.amount), 0);
+    return {
+      count: periodSales.length,
+      revenue,
+      expenses: expensesTotal,
+      profit: revenue - cost - expensesTotal,
+      avgTicket: periodSales.length > 0 ? revenue / periodSales.length : 0,
+      sales: periodSales,
+    };
+  };
+
+  const current = {
+    today: summarize(ranges.today),
+    yesterday: summarize(ranges.yesterday),
+    week: summarize(ranges.week),
+    lastWeek: summarize(ranges.lastWeek),
+    month: summarize(ranges.month),
+    lastMonth: summarize(ranges.lastMonth),
+  };
+
+  // Helper to calc % change
+  const pctChange = (value: number, previous: number) => {
+    if (previous === 0) return value > 0 ? 100 : 0;
+    // Valor absoluto para que pasar de pérdida a ganancia no dé un % negativo
+    return Math.round(((value - previous) / Math.abs(previous)) * 100);
+  };
+
+  const salesTrend = chartBuckets.map((bucket) => {
+    const { count, revenue, expenses: bucketExpenses, profit } = summarize(bucket);
+    return { date: bucket.label, sales: count, revenue, expenses: bucketExpenses, profit };
+  });
+
+  // Más vendidos del mes en curso
+  const unitsByProduct = new Map<string, number>();
+  for (const sale of current.month.sales) {
+    for (const unit of soldUnits(sale)) {
+      unitsByProduct.set(unit.productId, (unitsByProduct.get(unit.productId) || 0) + unit.quantity);
+    }
+  }
+  const topProducts = Array.from(unitsByProduct.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([productId, quantity]) => ({ productId, _sum: { quantity } }));
   const topProductDetails =
-    topProductIds.length > 0
+    topProducts.length > 0
       ? await prisma.product.findMany({
-          where: { businessId: user.businessId, id: { in: topProductIds } },
+          where: { businessId: user.businessId, id: { in: topProducts.map((p) => p.productId) } },
         })
       : [];
 
-  const revenueToday = salesToday.reduce((sum, s) => sum + Number(s.totalAmount), 0);
-  const revenueWeek = salesWeek.reduce((sum, s) => sum + Number(s.totalAmount), 0);
-  const revenueMonth = salesMonth.reduce((sum, s) => sum + Number(s.totalAmount), 0);
-  const revenueYesterday = salesYesterday.reduce((sum, s) => sum + Number(s.totalAmount), 0);
-  const revenueLastWeek = salesLastWeek.reduce((sum, s) => sum + Number(s.totalAmount), 0);
-  const revenueLastMonth = salesLastMonth.reduce((sum, s) => sum + Number(s.totalAmount), 0);
-
-  const expensesTodayTotal = expensesToday.reduce((sum, e) => sum + Number(e.amount), 0);
-  const expensesWeekTotal = expensesWeek.reduce((sum, e) => sum + Number(e.amount), 0);
-  const expensesMonthTotal = expensesMonth.reduce((sum, e) => sum + Number(e.amount), 0);
-  const expensesYesterdayTotal = expensesYesterday.reduce((sum, e) => sum + Number(e.amount), 0);
-  const expensesLastWeekTotal = expensesLastWeek.reduce((sum, e) => sum + Number(e.amount), 0);
-  const expensesLastMonthTotal = expensesLastMonth.reduce((sum, e) => sum + Number(e.amount), 0);
-
-  const profitToday = revenueToday - expensesTodayTotal;
-  const profitWeek = revenueWeek - expensesWeekTotal;
-  const profitMonth = revenueMonth - expensesMonthTotal;
-  const profitYesterday = revenueYesterday - expensesYesterdayTotal;
-  const profitLastWeek = revenueLastWeek - expensesLastWeekTotal;
-  const profitLastMonth = revenueLastMonth - expensesLastMonthTotal;
-
-  const avgTicketToday = salesToday.length > 0 ? revenueToday / salesToday.length : 0;
-  const avgTicketYesterday = salesYesterday.length > 0 ? revenueYesterday / salesYesterday.length : 0;
-  const avgTicketMonth = salesMonth.length > 0 ? revenueMonth / salesMonth.length : 0;
-  const avgTicketLastMonth = salesLastMonth.length > 0 ? revenueLastMonth / salesLastMonth.length : 0;
-
-  // Helper to calc % change
-  const pctChange = (current: number, previous: number) => {
-    if (previous === 0) return current > 0 ? 100 : 0;
-    return Math.round(((current - previous) / previous) * 100);
-  };
-
-  // Sales trend for chart (daily for 7/30 days, monthly for 365 days)
-  let salesTrend: { date: string; sales: number; revenue: number; expenses: number; profit: number }[];
-
-  if (chartDays === 365) {
-    const months = Array.from({ length: 12 }, (_, i) => {
-      const d = new Date();
-      d.setMonth(d.getMonth() - (11 - i));
-      d.setDate(1);
-      return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    });
-
-    salesTrend = await Promise.all(
-      months.map(async (monthStart) => {
-        const monthEnd = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
-        const [monthSales, monthExpenses] = await Promise.all([
-          prisma.sale.findMany({
-            where: {
-              businessId: user.businessId,
-              createdAt: { gte: monthStart, lt: monthEnd },
-            },
-          }),
-          prisma.expense.findMany({
-            where: {
-              businessId: user.businessId,
-              date: { gte: monthStart, lt: monthEnd },
-            },
-          }),
-        ]);
-        const revenue = monthSales.reduce((sum, s) => sum + Number(s.totalAmount), 0);
-        const expenses = monthExpenses.reduce((sum, e) => sum + Number(e.amount), 0);
-        return {
-          date: monthStart.toLocaleDateString("es-AR", { month: "short", year: "2-digit" }),
-          sales: monthSales.length,
-          revenue,
-          expenses,
-          profit: revenue - expenses,
-        };
-      })
-    );
-  } else {
-    const trendDates = Array.from({ length: chartDays }, (_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() - (chartDays - 1 - i));
-      return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    });
-
-    salesTrend = await Promise.all(
-      trendDates.map(async (date) => {
-        const nextDay = new Date(date);
-        nextDay.setDate(date.getDate() + 1);
-        const [daySales, dayExpenses] = await Promise.all([
-          prisma.sale.findMany({
-            where: {
-              businessId: user.businessId,
-              createdAt: { gte: date, lt: nextDay },
-            },
-          }),
-          prisma.expense.findMany({
-            where: {
-              businessId: user.businessId,
-              date: { gte: date, lt: nextDay },
-            },
-          }),
-        ]);
-        const revenue = daySales.reduce((sum, s) => sum + Number(s.totalAmount), 0);
-        const expenses = dayExpenses.reduce((sum, e) => sum + Number(e.amount), 0);
-        return {
-          date: date.toLocaleDateString("es-AR", { day: "numeric", month: "short" }),
-          sales: daySales.length,
-          revenue,
-          expenses,
-          profit: revenue - expenses,
-        };
-      })
-    );
-  }
-
   return serializeData({
     salesToday: {
-      count: salesToday.length,
-      revenue: revenueToday,
-      change: pctChange(revenueToday, revenueYesterday),
+      count: current.today.count,
+      revenue: current.today.revenue,
+      change: pctChange(current.today.revenue, current.yesterday.revenue),
     },
     salesWeek: {
-      count: salesWeek.length,
-      revenue: revenueWeek,
-      change: pctChange(revenueWeek, revenueLastWeek),
+      count: current.week.count,
+      revenue: current.week.revenue,
+      change: pctChange(current.week.revenue, current.lastWeek.revenue),
     },
     salesMonth: {
-      count: salesMonth.length,
-      revenue: revenueMonth,
-      change: pctChange(revenueMonth, revenueLastMonth),
+      count: current.month.count,
+      revenue: current.month.revenue,
+      change: pctChange(current.month.revenue, current.lastMonth.revenue),
     },
     expensesToday: {
-      total: expensesTodayTotal,
-      change: pctChange(expensesTodayTotal, expensesYesterdayTotal),
+      total: current.today.expenses,
+      change: pctChange(current.today.expenses, current.yesterday.expenses),
     },
     expensesWeek: {
-      total: expensesWeekTotal,
-      change: pctChange(expensesWeekTotal, expensesLastWeekTotal),
+      total: current.week.expenses,
+      change: pctChange(current.week.expenses, current.lastWeek.expenses),
     },
     expensesMonth: {
-      total: expensesMonthTotal,
-      change: pctChange(expensesMonthTotal, expensesLastMonthTotal),
+      total: current.month.expenses,
+      change: pctChange(current.month.expenses, current.lastMonth.expenses),
     },
     profitToday: {
-      total: profitToday,
-      change: pctChange(profitToday, profitYesterday),
+      total: current.today.profit,
+      change: pctChange(current.today.profit, current.yesterday.profit),
     },
     profitWeek: {
-      total: profitWeek,
-      change: pctChange(profitWeek, profitLastWeek),
+      total: current.week.profit,
+      change: pctChange(current.week.profit, current.lastWeek.profit),
     },
     profitMonth: {
-      total: profitMonth,
-      change: pctChange(profitMonth, profitLastMonth),
+      total: current.month.profit,
+      change: pctChange(current.month.profit, current.lastMonth.profit),
     },
     avgTicket: {
-      today: avgTicketToday,
-      month: avgTicketMonth,
-      change: pctChange(avgTicketMonth, avgTicketLastMonth),
+      today: current.today.avgTicket,
+      month: current.month.avgTicket,
+      change: pctChange(current.month.avgTicket, current.lastMonth.avgTicket),
     },
     totalProducts,
     totalInventoryValue: inventoryValue.reduce((sum, p) => sum + Number(p.costPrice) * p.currentStock, 0),
@@ -2049,6 +2029,10 @@ export async function getDashboardData(chartDays: number = 7) {
     })),
     salesTrend,
   });
+}
+
+function daysInMonth({ year, month }: CalendarDay) {
+  return new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
 }
 
 // ─── Bulk Price Update Action ───

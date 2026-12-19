@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 import { createPurchase, updatePurchase } from "@/lib/purchase-actions";
 import { formatPrice } from "@/lib/utils";
+import { todayInputValue } from "@/lib/dates";
 import { ProductCombobox } from "@/components/inventory/product-combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 
@@ -36,7 +37,7 @@ interface PurchaseItem {
 }
 
 function toDateInputValue(date: string | Date | undefined) {
-  if (!date) return new Date().toISOString().split("T")[0];
+  if (!date) return todayInputValue();
   const d = typeof date === "string" ? new Date(date) : date;
   return d.toISOString().split("T")[0];
 }

@@ -16,6 +16,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { CreateEmployeeDialog } from "./create-employee-dialog";
 import { DeleteUserButton } from "./delete-user-button";
+import { formatBusinessDate } from "@/lib/dates";
 
 export default async function UsersPage() {
   const currentUser = await getCurrentUser();
@@ -141,7 +142,7 @@ export default async function UsersPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-sm">
-                          {new Date(user.createdAt).toLocaleDateString("es-AR")}
+                          {formatBusinessDate(user.createdAt)}
                         </TableCell>
                         <TableCell>
                           {user.role === "EMPLOYEE" && user.id !== currentUser.id && (

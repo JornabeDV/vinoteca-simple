@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "sonner";
 import { createSupplierDebt } from "@/lib/supplier-actions";
+import { todayInputValue } from "@/lib/dates";
 
 interface SupplierDebtFormProps {
   supplier: any;
@@ -103,7 +104,7 @@ export function SupplierDebtForm({ supplier }: SupplierDebtFormProps) {
                 id="issueDate"
                 name="issueDate"
                 type="date"
-                defaultValue={new Date().toISOString().split("T")[0]}
+                defaultValue={todayInputValue()}
               />
             </div>
             <div className="space-y-2">

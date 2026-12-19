@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { formatPrice, getPaymentMethodLabel } from "@/lib/utils";
+import { formatBusinessDateTime } from "@/lib/dates";
 
 export default async function SaleDetail({
   params,
@@ -43,7 +44,7 @@ export default async function SaleDetail({
               <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground mt-1">
                 <span className="flex items-center gap-1">
                   <Calendar className="h-3.5 w-3.5" />
-                  {new Date(sale.createdAt).toLocaleString("es-AR")}
+                  {formatBusinessDateTime(sale.createdAt)}
                 </span>
                 <span className="flex items-center gap-1">
                   <User className="h-3.5 w-3.5" />

@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ProfileForm } from "./profile-form";
+import { formatBusinessDate } from "@/lib/dates";
 
 export default async function ProfilePage() {
   const user = await getCurrentUser();
@@ -111,7 +112,7 @@ export default async function ProfilePage() {
                   </p>
                   <p className="font-medium">
                     {userData?.createdAt
-                      ? new Date(userData.createdAt).toLocaleDateString("es-AR")
+                      ? formatBusinessDate(userData.createdAt)
                       : "—"}
                   </p>
                 </div>

@@ -50,6 +50,7 @@ import { adjustStock } from "@/lib/actions";
 import { formatPrice, escapeCsvField } from "@/lib/utils";
 import { toast } from "sonner";
 import { MovementType } from "@prisma/client";
+import { formatBusinessDateTime } from "@/lib/dates";
 
 export function InventoryPage({
   movements,
@@ -672,7 +673,7 @@ export function InventoryPage({
                       paginatedMovements.map((movement) => (
                         <TableRow key={movement.id}>
                           <TableCell className="text-sm whitespace-nowrap">
-                            {new Date(movement.createdAt).toLocaleString("es-AR", {
+                            {formatBusinessDateTime(movement.createdAt, {
                               day: "2-digit",
                               month: "2-digit",
                               hour: "2-digit",

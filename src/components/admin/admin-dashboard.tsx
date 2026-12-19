@@ -45,6 +45,7 @@ import {
 import { toast } from "sonner";
 import { resetUserPassword } from "@/lib/admin-actions";
 import { formatNumber } from "@/lib/utils";
+import { formatBusinessDate } from "@/lib/dates";
 
 interface BusinessUser {
   id: string;
@@ -272,7 +273,7 @@ export function AdminDashboard({ businesses }: AdminDashboardProps) {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-sm">
-                        {new Date(business.createdAt).toLocaleDateString("es-AR")}
+                        {formatBusinessDate(business.createdAt)}
                       </TableCell>
                       <TableCell>
                         <Button

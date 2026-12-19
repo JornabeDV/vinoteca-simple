@@ -38,6 +38,7 @@ import {
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { BackButton } from "@/components/ui/back-button";
 import { deleteSale } from "@/lib/actions";
+import { formatBusinessDateTime } from "@/lib/dates";
 
 export function SalesPage({ sales, userRole }: { sales: any[]; userRole?: string }) {
   const router = useRouter();
@@ -71,7 +72,7 @@ export function SalesPage({ sales, userRole }: { sales: any[]; userRole?: string
     const headers = ["numero", "fecha", "usuario", "cliente", "forma de pago", "productos", "descuento", "total"];
     const rows = sales.map((s) => [
       escapeCsvField(s.saleNumber),
-      escapeCsvField(s.createdAt ? new Date(s.createdAt).toLocaleString("es-AR") : ""),
+      escapeCsvField(s.createdAt ? formatBusinessDateTime(s.createdAt) : ""),
       escapeCsvField(s.user?.name || s.user?.email),
       escapeCsvField(s.customer?.name),
       escapeCsvField(getPaymentMethodLabel(s.paymentMethod)),
@@ -256,7 +257,7 @@ export function SalesPage({ sales, userRole }: { sales: any[]; userRole?: string
                         <span className="font-medium">{sale.saleNumber}</span>
                       </TableCell>
                       <TableCell className="text-sm whitespace-nowrap">
-                        {new Date(sale.createdAt).toLocaleDateString("es-AR", {
+                        {formatBusinessDateTime(sale.createdAt, {
                           day: "2-digit",
                           month: "2-digit",
                           year: "numeric",

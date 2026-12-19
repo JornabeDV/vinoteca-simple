@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SalesChart } from "./sales-chart";
 import { formatPrice } from "@/lib/utils";
+import { formatBusinessDate } from "@/lib/dates";
 
 interface DashboardData {
   salesToday: { count: number; revenue: number; change: number };
@@ -77,6 +78,7 @@ export function DashboardPage({
           value={data.salesToday.count.toString()}
           revenue={data.salesToday.revenue}
           change={data.salesToday.change}
+          comparison="vs ayer a esta hora"
           icon={ShoppingBag}
         />
         <KpiCard
@@ -84,6 +86,7 @@ export function DashboardPage({
           value={formatPrice(data.salesWeek.revenue)}
           subtitle={`${data.salesWeek.count} transacciones`}
           change={data.salesWeek.change}
+          comparison="vs semana pasada"
           icon={TrendingUp}
         />
         <KpiCard
@@ -91,6 +94,7 @@ export function DashboardPage({
           value={formatPrice(data.salesMonth.revenue)}
           subtitle={`${data.salesMonth.count} transacciones`}
           change={data.salesMonth.change}
+          comparison="vs mes pasado"
           icon={DollarSign}
         />
         <KpiCard
@@ -98,13 +102,16 @@ export function DashboardPage({
           value={formatPrice(data.expensesMonth.total)}
           subtitle={`Hoy: ${formatPrice(data.expensesToday.total)}`}
           change={data.expensesMonth.change}
+          comparison="vs mes pasado"
+          inverse
           icon={Wallet}
         />
         <KpiCard
           title="Ganancia Neta del Mes"
           value={formatPrice(data.profitMonth.total)}
-          subtitle={`Hoy: ${formatPrice(data.profitToday.total)}`}
+          subtitle={`Ventas − costo − gastos · Hoy: ${formatPrice(data.profitToday.total)}`}
           change={data.profitMonth.change}
+          comparison="vs mes pasado"
           icon={PiggyBank}
         />
       </div>
@@ -221,14 +228,14 @@ export function DashboardPage({
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="border-border/50">
           <CardHeader className="pb-2">
-            <CardTitle className="font-heading text-lg">Productos Más Vendidos</CardTitle>
+            <CardTitle className="font-heading text-lg">Más Vendidos del Mes</CardTitle>
           </CardHeader>
           <CardContent>
             {data.topProducts.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-8 text-center">
                 <Wine className="h-8 w-8 text-muted-foreground/40 mb-2" />
                 <p className="text-sm text-muted-foreground">
-                  Aún no hay ventas registradas
+                  Aún no hay ventas este mes
                 </p>
               </div>
             ) : (
@@ -283,7 +290,7 @@ export function DashboardPage({
                       <p className="text-sm font-medium">{sale.saleNumber}</p>
                       <p className="text-xs text-muted-foreground">
                         {sale.user?.name || sale.user?.email} ·{" "}
-                        {new Date(sale.createdAt).toLocaleDateString("es-AR")}
+                        {formatBusinessDate(sale.createdAt)}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -309,6 +316,8 @@ function KpiCard({
   revenue,
   subtitle,
   change,
+  comparison,
+  inverse = false,
   icon: Icon,
 }: {
   title: string;
@@ -316,11 +325,16 @@ function KpiCard({
   revenue?: number;
   subtitle?: string;
   change: number;
+  /** Contra qué tramo se compara (siempre el mismo tramo del período anterior) */
+  comparison: string;
+  /** Para gastos: subir es malo (rojo) y bajar es bueno (verde) */
+  inverse?: boolean;
   icon: React.ComponentType<{ className?: string }>;
 }) {
   const isPositive = change >= 0;
-  const trendColor = isPositive ? "text-emerald-600" : "text-red-600";
-  const trendBg = isPositive ? "bg-emerald-50" : "bg-red-50";
+  const isGood = inverse ? change <= 0 : isPositive;
+  const trendColor = isGood ? "text-emerald-600" : "text-red-600";
+  const trendBg = isGood ? "bg-emerald-50" : "bg-red-50";
 
   return (
     <Card className="border-border/50 transition-shadow hover:shadow-md">
@@ -353,7 +367,7 @@ function KpiCard({
                 {isPositive ? "+" : ""}
                 {change}%
               </span>
-              <span className="text-[10px] text-muted-foreground">vs período anterior</span>
+              <span className="text-[10px] text-muted-foreground">{comparison}</span>
             </div>
           </div>
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#7b1f3a]/10 text-[#7b1f3a] ml-3">

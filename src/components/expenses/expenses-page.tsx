@@ -57,6 +57,7 @@ import {
   deleteExpenseCategory,
 } from "@/lib/actions";
 import { formatPrice } from "@/lib/utils";
+import { formatCalendarDate, todayInputValue } from "@/lib/dates";
 import { toast } from "sonner";
 
 interface ExpenseCategory {
@@ -110,7 +111,7 @@ export function ExpensesPage({
   const [expenseForm, setExpenseForm] = useState({
     concept: "",
     amount: "",
-    date: new Date().toISOString().split("T")[0],
+    date: todayInputValue(),
     notes: "",
     categoryId: "",
   });
@@ -146,7 +147,7 @@ export function ExpensesPage({
     setExpenseForm({
       concept: "",
       amount: "",
-      date: new Date().toISOString().split("T")[0],
+      date: todayInputValue(),
       notes: "",
       categoryId: "",
     });
@@ -277,8 +278,8 @@ export function ExpensesPage({
   }
 
   function formatDate(dateStr: string) {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString("es-AR");
+    // La fecha del gasto es solo día (00:00 UTC): mostrarla en UTC para no correrla un día
+    return formatCalendarDate(dateStr);
   }
 
   return (

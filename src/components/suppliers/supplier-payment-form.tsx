@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 import { createSupplierPayment } from "@/lib/supplier-actions";
 import { formatPrice } from "@/lib/utils";
+import { todayInputValue } from "@/lib/dates";
 
 interface SupplierPaymentFormProps {
   supplier: any;
@@ -122,7 +123,7 @@ export function SupplierPaymentForm({ supplier }: SupplierPaymentFormProps) {
                 id="paymentDate"
                 name="paymentDate"
                 type="date"
-                defaultValue={new Date().toISOString().split("T")[0]}
+                defaultValue={todayInputValue()}
               />
             </div>
             <div className="space-y-2">

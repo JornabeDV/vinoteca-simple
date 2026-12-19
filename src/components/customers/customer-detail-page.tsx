@@ -42,6 +42,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { BackButton } from "@/components/ui/back-button";
 import { formatPrice } from "@/lib/utils";
 import { toast } from "sonner";
+import { formatBusinessDate } from "@/lib/dates";
 
 interface Sale {
   id: string;
@@ -288,7 +289,7 @@ export function CustomerDetailPage({
                         {sale.saleNumber}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
-                        {new Date(sale.createdAt).toLocaleDateString("es-AR")}
+                        {formatBusinessDate(sale.createdAt)}
                       </TableCell>
                       <TableCell className="text-right">
                         {formatPrice(Number(sale.totalAmount))}
@@ -339,7 +340,7 @@ export function CustomerDetailPage({
                   customer.payments.map((payment) => (
                     <TableRow key={payment.id}>
                       <TableCell className="text-sm text-muted-foreground">
-                        {new Date(payment.createdAt).toLocaleDateString("es-AR")}
+                        {formatBusinessDate(payment.createdAt)}
                       </TableCell>
                       <TableCell className="text-sm">
                         {payment.notes || "—"}
