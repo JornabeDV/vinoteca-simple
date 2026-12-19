@@ -246,7 +246,10 @@ export function NewSalePage({
     // En una promo a elección, cada combinación de productos es una línea distinta
     // y su stock depende solo de los productos elegidos
     const cartId = isDynamic
-      ? `promotion:${promotion.id}:${promotionItems.map((i) => i.productId).sort().join(",")}`
+      ? `promotion:${promotion.id}:${promotionItems
+          .map((i) => `${i.productId}x${i.quantity}`)
+          .sort()
+          .join(",")}`
       : `promotion:${promotion.id}`;
     const availableStock = isDynamic
       ? promotionItems.reduce((min, item) => {
@@ -471,7 +474,10 @@ export function NewSalePage({
                       {item.type === "promotion"
                         ? item.promotionType === "DYNAMIC"
                           ? item.promotionItems
-                              ?.map((i) => localProducts.find((p) => p.id === i.productId)?.name || "Producto")
+                              ?.map((i) => {
+                                const name = localProducts.find((p) => p.id === i.productId)?.name || "Producto";
+                                return i.quantity > 1 ? `${i.quantity} x ${name}` : name;
+                              })
                               .join(" + ")
                           : "Combo"
                         : item.style}
