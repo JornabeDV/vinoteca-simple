@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { Wine, Check, Search, X } from "lucide-react";
+import { Wine, Check, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Badge } from "@/components/ui/badge";
 import { cn, formatPrice } from "@/lib/utils";
 
@@ -81,16 +81,13 @@ export function PromotionPickerDialog({ promotion, trigger, onConfirm }: Promoti
   const listContent = (
     <div className="flex flex-col h-full overflow-hidden">
       <div className="sticky top-0 bg-popover z-10 border-b border-border/50 p-3">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Buscar producto..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-10 pl-9"
-            autoFocus={isMobile}
-          />
-        </div>
+        <SearchInput
+          placeholder="Buscar producto..."
+          value={search}
+          onValueChange={setSearch}
+          inputClassName="h-10"
+          autoFocus={isMobile}
+        />
       </div>
       <div className="flex-1 overflow-y-auto p-2">
         {filteredItems.length === 0 ? (

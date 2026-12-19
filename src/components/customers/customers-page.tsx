@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   Users,
   Plus,
-  Search,
   Pencil,
   Trash2,
   Loader2,
@@ -15,6 +14,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -148,15 +148,13 @@ export function CustomersPage({ customers }: { customers: Customer[] }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative max-w-sm flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Buscar clientes..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 h-10"
-          />
-        </div>
+        <SearchInput
+          placeholder="Buscar clientes..."
+          value={search}
+          onValueChange={setSearch}
+          className="max-w-sm flex-1"
+          inputClassName="h-10"
+        />
         <Button
           onClick={openCreate}
           size="lg"

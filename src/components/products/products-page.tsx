@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   Wine,
   Plus,
-  Search,
   Archive,
   ArchiveRestore,
   Pencil,
@@ -16,7 +15,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Badge } from "@/components/ui/badge";
 import {
   Select,
@@ -232,17 +231,15 @@ export function ProductsPage({ products, userRole }: { products: any[]; userRole
         </p>
       </div>
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-col sm:flex-row gap-2 flex-1">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Buscar productos..."
-              defaultValue={searchQuery}
-              onChange={(e) => handleSearch(e.target.value)}
-              className="pl-9 h-10"
-            />
-          </div>
+          <SearchInput
+            placeholder="Buscar productos..."
+            value={searchQuery}
+            onValueChange={handleSearch}
+            className="flex-1 xl:max-w-sm"
+            inputClassName="h-10"
+          />
           <Select
             value={selectedCategory}
             onValueChange={(value) => {
@@ -250,7 +247,7 @@ export function ProductsPage({ products, userRole }: { products: any[]; userRole
               setCurrentPage(1);
             }}
           >
-            <SelectTrigger className="w-full sm:w-[200px] h-10">
+            <SelectTrigger className="w-full sm:w-[200px] data-[size=default]:h-10">
               <SelectValue placeholder="Todas las categorías">
                 {selectedCategory === "all"
                   ? "Todas las categorías"
@@ -269,7 +266,7 @@ export function ProductsPage({ products, userRole }: { products: any[]; userRole
           </Select>
         </div>
         {isOwner && (
-          <div className="flex flex-col sm:flex-row gap-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
             <ProductImportButton />
             <Link href="/productos/actualizar-precios">
               <Button

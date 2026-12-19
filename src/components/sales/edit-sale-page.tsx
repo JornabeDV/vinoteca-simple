@@ -4,7 +4,6 @@ import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
-  Search,
   Plus,
   Minus,
   Trash2,
@@ -20,7 +19,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Badge } from "@/components/ui/badge";
 import {
   Sheet,
@@ -46,6 +45,8 @@ import { cn, formatPrice, getPaymentMethodLabel, paymentMethodLabels } from "@/l
 import { toast } from "sonner";
 
 interface CartItem {
+  /** Identifica la línea del carrito: una promo a elección puede repetirse con otros productos */
+  cartId: string;
   id: string;
   type: "product" | "promotion";
   name: string;
@@ -115,6 +116,7 @@ export function EditSalePage({
 
   const [cart, setCart] = useState<CartItem[]>(() => {
     const items: CartItem[] = (sale.items || []).map((item: any) => ({
+      cartId: `product:${item.productId}`,
       id: item.productId,
       type: "product",
       name: item.product?.name || "",
@@ -137,6 +139,7 @@ export function EditSalePage({
       }, Infinity);
 
       return {
+        cartId: `salePromotion:${sp.id}`,
         id: sp.promotionId,
         type: "promotion",
         name: sp.name,
@@ -207,6 +210,7 @@ export function EditSalePage({
       return [
         ...prev,
         {
+          cartId: `product:${product.id}`,
           id: product.id,
           type: "product",
           name: product.name,
@@ -224,7 +228,7 @@ export function EditSalePage({
   function updateQuantity(cartId: string, delta: number) {
     setCart((prev) =>
       prev.map((item) => {
-        if (item.id === cartId) {
+        if (item.cartId === cartId) {
           const newQty = item.quantity + delta;
           if (newQty < 1) return item;
           if (newQty > item.availableStock) {
@@ -239,7 +243,7 @@ export function EditSalePage({
   }
 
   function removeFromCart(cartId: string) {
-    setCart((prev) => prev.filter((item) => item.id !== cartId));
+    setCart((prev) => prev.filter((item) => item.cartId !== cartId));
   }
 
   function handlePaymentMethodChange(value: keyof typeof paymentMethodLabels) {
@@ -325,7 +329,7 @@ export function EditSalePage({
           <div className="space-y-3">
             {cart.map((item) => (
               <div
-                key={item.id}
+                key={item.cartId}
                 className="flex flex-col sm:flex-row gap-2 sm:gap-3 rounded-lg border border-border/50 p-3"
               >
                 <div className="flex items-start gap-3 flex-1 min-w-0">
@@ -370,7 +374,7 @@ export function EditSalePage({
                     <Button
                       variant="outline"
                       size="icon-sm"
-                      onClick={() => updateQuantity(item.id, -1)}
+                      onClick={() => updateQuantity(item.cartId, -1)}
                       disabled={item.quantity <= 1}
                     >
                       <Minus className="h-3 w-3" />
@@ -381,7 +385,7 @@ export function EditSalePage({
                     <Button
                       variant="outline"
                       size="icon-sm"
-                      onClick={() => updateQuantity(item.id, 1)}
+                      onClick={() => updateQuantity(item.cartId, 1)}
                       disabled={item.quantity >= item.availableStock}
                     >
                       <Plus className="h-3 w-3" />
@@ -390,7 +394,7 @@ export function EditSalePage({
                       variant="ghost"
                       size="icon-sm"
                       className="shrink-0 text-muted-foreground hover:text-destructive"
-                      onClick={() => removeFromCart(item.id)}
+                      onClick={() => removeFromCart(item.cartId)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -514,16 +518,15 @@ export function EditSalePage({
         {/* Header */}
         <div className="shrink-0 px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 lg:pt-8 pb-3 space-y-3">
           <div className="flex items-center gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Buscar productos..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-10 h-12 text-base"
-                autoFocus
-              />
-            </div>
+            <SearchInput
+              placeholder="Buscar productos..."
+              value={search}
+              onValueChange={setSearch}
+              className="flex-1"
+              inputClassName="pl-10 h-12 text-base"
+              iconClassName="h-5 w-5"
+              autoFocus
+            />
             <Link
               href="/ventas"
               className="shrink-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"

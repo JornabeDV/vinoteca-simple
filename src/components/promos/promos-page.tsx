@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   Tag,
   Plus,
-  Search,
   Archive,
   ArchiveRestore,
   Pencil,
@@ -14,7 +13,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -122,15 +121,13 @@ export function PromosPage({ promotions, userRole }: { promotions: any[]; userRo
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Buscar promos..."
-            defaultValue={searchQuery}
-            onChange={(e) => handleSearch(e.target.value)}
-            className="pl-9 h-10"
-          />
-        </div>
+        <SearchInput
+          placeholder="Buscar promos..."
+          value={searchQuery}
+          onValueChange={handleSearch}
+          className="flex-1 max-w-sm"
+          inputClassName="h-10"
+        />
         {isOwner && (
           <Link href="/promos/nueva">
             <Button size="lg" className="bg-[#7b1f3a] hover:bg-[#5a1530] text-white gap-2 w-full sm:w-auto">

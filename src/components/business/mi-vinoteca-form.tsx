@@ -16,6 +16,9 @@ interface MiVinotecaFormProps {
     id: string;
     name: string;
     logo: string | null;
+    address: string | null;
+    phone: string | null;
+    cuit: string | null;
     inviteCode: string;
   };
 }
@@ -24,6 +27,9 @@ export function MiVinotecaForm({ business }: MiVinotecaFormProps) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(business.name);
+  const [address, setAddress] = useState(business.address || "");
+  const [phone, setPhone] = useState(business.phone || "");
+  const [cuit, setCuit] = useState(business.cuit || "");
   const [logoUrl, setLogoUrl] = useState<string | null>(business.logo);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -81,7 +87,7 @@ export function MiVinotecaForm({ business }: MiVinotecaFormProps) {
         finalLogo = uploadResult.url;
       }
 
-      await updateBusiness({ name: name.trim(), logo: finalLogo });
+      await updateBusiness({ name: name.trim(), logo: finalLogo, address, phone, cuit });
       toast.success("Vinoteca actualizada correctamente");
 
       // Limpiar preview local y actualizar con la URL definitiva
@@ -118,6 +124,45 @@ export function MiVinotecaForm({ business }: MiVinotecaFormProps) {
               maxLength={100}
             />
           </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="address">Dirección</Label>
+            <Input
+              id="address"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Ej: Av. San Martín 1234, Mendoza"
+              maxLength={200}
+            />
+          </div>
+
+          <div className="grid gap-6 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="phone">Teléfono</Label>
+              <Input
+                id="phone"
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="Ej: 261 555-1234"
+                maxLength={30}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="cuit">CUIT</Label>
+              <Input
+                id="cuit"
+                inputMode="numeric"
+                value={cuit}
+                onChange={(e) => setCuit(e.target.value)}
+                placeholder="Ej: 20-12345678-9"
+                maxLength={20}
+              />
+            </div>
+          </div>
+          <p className="-mt-3 text-xs text-muted-foreground">
+            Opcionales. Se muestran en los comprobantes de venta.
+          </p>
 
           <div className="space-y-3">
             <Label>Logo</Label>

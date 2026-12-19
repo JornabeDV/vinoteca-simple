@@ -4,7 +4,6 @@ import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
-  Search,
   Plus,
   Minus,
   Trash2,
@@ -33,7 +32,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Badge } from "@/components/ui/badge";
 import {
   Sheet,
@@ -58,8 +57,12 @@ import { cn, formatPrice, getPaymentMethodLabel, paymentMethodLabels } from "@/l
 import { toast } from "sonner";
 import { QuickProductDialog } from "./quick-product-dialog";
 import { PromotionPickerDialog } from "./promotion-picker-dialog";
+import { ReceiptDialog } from "./receipt-actions";
+import type { ReceiptBusiness, ReceiptSale } from "@/lib/receipt-pdf";
 
 interface CartItem {
+  /** Identifica la línea del carrito: una promo a elección puede repetirse con otros productos */
+  cartId: string;
   id: string;
   type: "product" | "promotion";
   name: string;
@@ -79,11 +82,13 @@ export function NewSalePage({
   promotions = [],
   customers = [],
   userRole,
+  business,
 }: {
   products: any[];
   promotions?: any[];
   customers?: any[];
   userRole?: string;
+  business?: ReceiptBusiness | null;
 }) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -99,6 +104,7 @@ export function NewSalePage({
   const [discountPercentage, setDiscountPercentage] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [localProducts, setLocalProducts] = useState<any[]>(products);
+  const [receiptSale, setReceiptSale] = useState<ReceiptSale | null>(null);
 
   const canCreateProduct = userRole === "OWNER";
 
@@ -209,6 +215,7 @@ export function NewSalePage({
       return [
         ...prev,
         {
+          cartId: `product:${product.id}`,
           id: product.id,
           type: "product",
           name: product.name,
@@ -224,39 +231,50 @@ export function NewSalePage({
   }
 
   function addPromotionToCart(promotion: any, selectedItems?: { productId: string; quantity: number }[]) {
+    const isDynamic = promotion.type === "DYNAMIC";
+    const promotionItems: { productId: string; quantity: number }[] = isDynamic
+      ? selectedItems || []
+      : promotion.items.map((i: any) => ({
+          productId: i.productId,
+          quantity: i.quantity,
+        }));
+
+    // En una promo a elección, cada combinación de productos es una línea distinta
+    // y su stock depende solo de los productos elegidos
+    const cartId = isDynamic
+      ? `promotion:${promotion.id}:${promotionItems.map((i) => i.productId).sort().join(",")}`
+      : `promotion:${promotion.id}`;
+    const availableStock = isDynamic
+      ? promotionItems.reduce((min, item) => {
+          const product = localProducts.find((p) => p.id === item.productId);
+          return Math.min(min, product ? Math.floor(product.currentStock / item.quantity) : 0);
+        }, Infinity)
+      : promotion.availableStock;
+
     setCart((prev) => {
-      const existing = prev.find((item) => item.id === promotion.id && item.type === "promotion");
+      const existing = prev.find((item) => item.cartId === cartId);
       if (existing) {
         if (existing.quantity >= existing.availableStock) {
           toast.error("Stock insuficiente");
           return prev;
         }
         return prev.map((item) =>
-          item.id === promotion.id && item.type === "promotion"
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
+          item.cartId === cartId ? { ...item, quantity: item.quantity + 1 } : item
         );
       }
-
-      const isDynamic = promotion.type === "DYNAMIC";
-      const promotionItems = isDynamic
-        ? selectedItems || []
-        : promotion.items.map((i: any) => ({
-            productId: i.productId,
-            quantity: i.quantity,
-          }));
 
       return [
         ...prev,
         {
+          cartId,
           id: promotion.id,
           type: "promotion",
           name: promotion.name,
           salePrice: Number(promotion.salePrice),
           quantity: 1,
-          availableStock: promotion.availableStock,
+          availableStock: availableStock === Infinity ? 0 : availableStock,
           image: isDynamic
-            ? promotionItems[0]?.product?.image
+            ? localProducts.find((p) => p.id === promotionItems[0]?.productId)?.image
             : promotion.items?.[0]?.product?.image,
           promotionType: promotion.type,
           requiredItemCount: promotion.requiredItemCount,
@@ -269,7 +287,7 @@ export function NewSalePage({
   function updateQuantity(cartId: string, delta: number) {
     setCart((prev) =>
       prev.map((item) => {
-        if (item.id === cartId) {
+        if (item.cartId === cartId) {
           const newQty = item.quantity + delta;
           if (newQty < 1) return item;
           if (newQty > item.availableStock) {
@@ -284,7 +302,7 @@ export function NewSalePage({
   }
 
   function removeFromCart(cartId: string) {
-    setCart((prev) => prev.filter((item) => item.id !== cartId));
+    setCart((prev) => prev.filter((item) => item.cartId !== cartId));
   }
 
   function clearCart() {
@@ -363,7 +381,7 @@ export function NewSalePage({
 
     setIsSubmitting(true);
     try {
-      await createSale({
+      const sale = await createSale({
         items: cart
           .filter((item) => item.type === "product")
           .map((item) => ({
@@ -382,7 +400,13 @@ export function NewSalePage({
         paymentMethod,
         discountPercentage,
       });
-      toast.success("Venta registrada exitosamente");
+      // Acceso directo opcional al comprobante, sin frenar la siguiente venta
+      toast.success("Venta registrada exitosamente", {
+        duration: 8000,
+        action: sale
+          ? { label: "Comprobante", onClick: () => setReceiptSale(sale) }
+          : undefined,
+      });
       clearCart();
       setIsAccountSale(false);
       setSelectedCustomerId("");
@@ -412,7 +436,7 @@ export function NewSalePage({
           <div className="space-y-3">
             {cart.map((item) => (
               <div
-                key={item.id}
+                key={item.cartId}
                 className="rounded-lg border border-border/50 p-3 space-y-3"
               >
                 {/* Fila 1: icono + nombre + badge */}
@@ -460,7 +484,7 @@ export function NewSalePage({
                     <Button
                       variant="outline"
                       size="icon-sm"
-                      onClick={() => updateQuantity(item.id, -1)}
+                      onClick={() => updateQuantity(item.cartId, -1)}
                       disabled={item.quantity <= 1}
                     >
                       <Minus className="h-3 w-3" />
@@ -471,7 +495,7 @@ export function NewSalePage({
                     <Button
                       variant="outline"
                       size="icon-sm"
-                      onClick={() => updateQuantity(item.id, 1)}
+                      onClick={() => updateQuantity(item.cartId, 1)}
                       disabled={item.quantity >= item.availableStock}
                     >
                       <Plus className="h-3 w-3" />
@@ -480,7 +504,7 @@ export function NewSalePage({
                       variant="ghost"
                       size="icon-sm"
                       className="shrink-0 text-muted-foreground hover:text-destructive"
-                      onClick={() => removeFromCart(item.id)}
+                      onClick={() => removeFromCart(item.cartId)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -618,16 +642,15 @@ export function NewSalePage({
             Nueva Venta
           </h2>
           <div className="flex items-center gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder={viewMode === "products" ? "Buscar productos..." : "Buscar promos..."}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-10 h-10 sm:h-12 text-sm sm:text-base"
-                autoFocus
-              />
-            </div>
+            <SearchInput
+              placeholder={viewMode === "products" ? "Buscar productos..." : "Buscar promos..."}
+              value={search}
+              onValueChange={setSearch}
+              className="flex-1"
+              inputClassName="pl-10 h-10 sm:h-12 text-sm sm:text-base"
+              iconClassName="h-5 w-5"
+              autoFocus
+            />
             {viewMode === "products" && canCreateProduct && (
               <QuickProductDialog
                 categories={categories.map((name) => ({
@@ -896,7 +919,10 @@ export function NewSalePage({
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3 h-full content-start">
               {filteredPromotions.map((promotion) => {
-                const inCart = cart.find((c) => c.id === promotion.id && c.type === "promotion");
+                // Suma todas las líneas de la promo (una por cada combinación elegida)
+                const inCartQuantity = cart
+                  .filter((c) => c.id === promotion.id && c.type === "promotion")
+                  .reduce((sum, c) => sum + c.quantity, 0);
                 const isDynamic = promotion.type === "DYNAMIC";
 
                 const cardContent = (
@@ -920,12 +946,12 @@ export function NewSalePage({
                         <p className="text-sm sm:text-base font-medium leading-tight line-clamp-2">
                           {promotion.name}
                         </p>
-                        {inCart && (
+                        {inCartQuantity > 0 && (
                           <Badge
                             variant="secondary"
                             className="h-5 px-1.5 text-[10px] bg-[#7b1f3a]/10 text-[#7b1f3a] shrink-0"
                           >
-                            {inCart.quantity}
+                            {inCartQuantity}
                           </Badge>
                         )}
                       </div>
@@ -1033,6 +1059,15 @@ export function NewSalePage({
           </div>
         )}
       </div>
+
+      {business && (
+        <ReceiptDialog
+          sale={receiptSale}
+          business={business}
+          open={receiptSale !== null}
+          onOpenChange={(open) => !open && setReceiptSale(null)}
+        />
+      )}
     </div>
   );
 }

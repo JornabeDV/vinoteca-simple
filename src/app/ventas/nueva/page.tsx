@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { NewSalePage } from "@/components/sales/new-sale-page";
 import { getProducts, getCustomers, getPromotions } from "@/lib/actions";
 import { getCurrentUser } from "@/lib/session";
+import { getBusinessById } from "@/lib/auth-actions";
 
 export default async function NewSale() {
   const [products, customers, promotions, user] = await Promise.all([
@@ -11,6 +12,7 @@ export default async function NewSale() {
     getPromotions(),
     getCurrentUser(),
   ]);
+  const business = user?.businessId ? await getBusinessById(user.businessId) : null;
 
   return (
     <AppShell>
@@ -19,6 +21,7 @@ export default async function NewSale() {
         promotions={promotions}
         customers={customers}
         userRole={user?.role}
+        business={business}
       />
     </AppShell>
   );

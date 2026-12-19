@@ -7,11 +7,11 @@ import {
   DollarSign,
   Check,
   Loader2,
-  Search,
   Package,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -216,15 +216,12 @@ export function BulkPriceUpdatePage({ products }: { products: Product[] }) {
       <Card className="border-border/50 overflow-hidden">
         <CardContent className="p-0">
           <div className="p-4 border-b border-border/50 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
-            <div className="relative max-w-sm flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Buscar productos..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
-              />
-            </div>
+            <SearchInput
+              placeholder="Buscar productos..."
+              value={search}
+              onValueChange={setSearch}
+              className="max-w-sm flex-1"
+            />
             <div className="text-sm text-muted-foreground">
               {selectedIds.size} seleccionados
             </div>
